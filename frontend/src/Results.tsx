@@ -1,6 +1,7 @@
 import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useMemo, useState } from 'react'
 import { api, type Answers, type Results as R } from './api'
+import Ask from './Ask'
 import Card from './Card'
 import Hero from './Hero'
 import Tune from './Tune'
@@ -10,7 +11,9 @@ const ease = [0.23, 1, 0.32, 1] as const
 
 type Filter = 'all' | 'watchlist' | 'discovery'
 
-export default function Results({ data, answers, onAnswers, busy }: { data: R; answers: Answers; onAnswers: (a: Answers) => void; busy: boolean }) {
+export default function Results({ data, answers, onAnswers, busy, mimir, askError }: { data: R; answers: Answers; onAnswers: (a: Answers) => void; busy: boolean; mimir: boolean; askError: string | null }) {
+  const [ask, setAsk] = useState(answers.ask)
+  useEffect(() => setAsk(answers.ask), [answers.ask]) // picking a mood in the drawer clears the request
   const [skipped, setSkipped] = useState<string[]>([])
   const [chosen, setChosen] = useState<string | null>(null)
   const [trailer, setTrailer] = useState<string | null>(null)
@@ -92,14 +95,31 @@ export default function Results({ data, answers, onAnswers, busy }: { data: R; a
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
+  const askBox = mimir && (
+    <div className="ask-top">
+      <Ask
+        value={ask}
+        onChange={setAsk}
+        onSubmit={() => onAnswers({ ...answers, ask: ask.trim(), moods: [] })}
+        onClear={() => (answers.ask ? onAnswers({ ...answers, ask: '' }) : setAsk(''))}
+        busy={busy && ask.trim() !== answers.ask}
+        error={askError}
+      />
+    </div>
+  )
+
   if (!hero) {
     return (
-      <section className="more" style={{ paddingTop: 160 }}>
+      <>
+      {askBox}
+      <section className="more" style={{ paddingTop: 190 }}>
         <div className="empty">
-          <h3 className="display">{streamOnly ? 'None of these are streaming here.' : 'Nothing fits that exact vibe.'}</h3>
+          <h3 className="display">{streamOnly ? 'None of these are streaming here.' : answers.ask ? `Nothing found for “${answers.ask}”.` : 'Nothing fits that exact vibe.'}</h3>
           <p>
             {streamOnly
               ? 'They’re all rent-or-buy where you are. Show everything, or loosen the vibe for more options.'
+              : answers.ask
+              ? 'Try asking another way, or loosen a filter like runtime or subtitles.'
               : 'Loosen a filter (runtime, era or subtitles usually does it) and the picks come straight back.'}
           </p>
           <div style={{ display: 'flex', gap: 10, justifyContent: 'center', marginTop: 20 }}>
@@ -115,6 +135,7 @@ export default function Results({ data, answers, onAnswers, busy }: { data: R; a
         </div>
         <Tune open={tune} onClose={() => setTune(false)} answers={answers} onChange={onAnswers} />
       </section>
+      </>
     )
   }
 
@@ -122,6 +143,7 @@ export default function Results({ data, answers, onAnswers, busy }: { data: R; a
 
   return (
     <>
+      {askBox}
       <Hero pick={hero} members={data.members} onTrailer={() => setTrailer(hero.film.trailer)} onSkip={skip} skipLabel={label} />
 
       <section className="more">

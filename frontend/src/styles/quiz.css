@@ -115,3 +115,36 @@
 .developing .bar > div { height: 100%; background: var(--accent); transition: width 0.6s var(--ease); }
 .error-box { max-width: 480px; }
 .error-box p { margin-bottom: 26px !important; }
+
+/* ---------- ask Mimir ---------- */
+.ask-block { margin-top: 28px; display: grid; gap: 12px; }
+.ask { max-width: 640px; width: 100%; }
+.ask-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 8px 7px 16px;
+  border-radius: 999px;
+  border: 1px solid var(--line-2);
+  background: rgba(18, 16, 14, 0.72);
+  backdrop-filter: blur(16px);
+  transition: border-color 200ms ease;
+}
+.ask-row:focus-within { border-color: var(--accent); }
+.ask-row > svg { width: 18px; height: 18px; flex: none; color: var(--accent); }
+.ask input {
+  flex: 1;
+  min-width: 0;
+  height: 40px;
+  background: transparent;
+  border: 0;
+  outline: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 16px; /* smaller makes iOS zoom in */
+  text-overflow: ellipsis;
+}
+.ask input::placeholder { color: var(--muted); }
+.ask p { margin: 8px 16px 0; color: var(--danger); font-size: 14px; }
+.ask-top { position: absolute; z-index: 3; top: 84px; left: 0; right: 0; padding: 0 var(--gutter); max-width: calc(1400px + 2 * var(--gutter)); margin: 0 auto; }
+.ask-top ~ .hero { padding-top: 190px; }

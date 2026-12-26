@@ -1,6 +1,7 @@
 import { AnimatePresence, motion } from 'motion/react'
 import { useCallback, useEffect, useState } from 'react'
 import type { Answers, JobState, Profile } from './api'
+import Ask from './Ask'
 import { Avatar, Icon } from './ui'
 
 type Opt = { v: unknown; label: string; sub: string; glow?: string }
@@ -102,7 +103,7 @@ export default function Quiz({
         const cur = value as string[]
         const v = o.v as string
         const nextVal = cur.includes(v) ? cur.filter((x) => x !== v) : [...cur, v].slice(-step.multi)
-        setAnswers({ ...answers, [step.key]: nextVal })
+        setAnswers({ ...answers, ask: '', [step.key]: nextVal })
       } else {
         setAnswers({ ...answers, [step.key]: o.v })
         setTimeout(next, 260)
@@ -113,7 +114,7 @@ export default function Quiz({
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.metaKey || e.ctrlKey || e.altKey) return
+      if (e.metaKey || e.ctrlKey || e.altKey || e.target instanceof HTMLInputElement) return
       const n = e.key === '0' ? 10 : Number(e.key)
       if (n >= 1 && n <= step.options.length) choose(step.options[n - 1])
       else if (e.key === 'Enter') next()
@@ -171,6 +172,17 @@ export default function Quiz({
                 </motion.button>
               ))}
             </div>
+            {step.key === 'moods' && job?.mimir && (
+              <div className="ask-block">
+                <span className="eyebrow">Or ask Mimir</span>
+                <Ask
+                  value={answers.ask}
+                  onChange={(ask) => setAnswers({ ...answers, ask, moods: [] })}
+                  onSubmit={next}
+                  onClear={() => setAnswers({ ...answers, ask: '' })}
+                />
+              </div>
+            )}
           </motion.div>
         </AnimatePresence>
       </section>
@@ -197,7 +209,7 @@ export default function Quiz({
             <Icon name="back" /> <span className="hide-sm">Back</span>
           </button>
           <button className="btn primary" onClick={next}>
-            {i === all.length - 1 ? 'Show my film' : step.multi && !(value as string[]).length ? 'Skip' : 'Next'}
+            {i === all.length - 1 ? 'Show my film' : step.multi && !(value as string[]).length && !answers.ask.trim() ? 'Skip' : 'Next'}
             <Icon name="arrow" />
           </button>
         </div>

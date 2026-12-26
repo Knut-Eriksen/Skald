@@ -10,6 +10,7 @@
    - *Vibe charts:* once you pick a mood (and era), the matching Letterboxd genre charts are fetched in the background, so "Epic adventure" can surface epics even for a group of drama fans.
    - Other versions of films someone has seen (a TV remake, a re-cut) are left out.
 4. **Score.** Every film gets a closeness score per person on one shared scale (1 = as strong a fit as their best options tonight). A film on your own watchlist counts as at least halfway there, since you saved it for a reason. Group taste is half the average and half the *least* happy member, so nobody gets stuck with something they'd sit through politely. Then: Letterboxd rating (saturating at 4.0, because past that "for us" beats "acclaimed"), watchlist overlap, a steep mood fit (a mood is a request, not a nudge), and crowd-pleaser vs hidden-gem fit. Runtime, era, subtitles and animation filter the list, and a director-diversity pass stops one filmmaker from taking over.
+   If you ask Mimir instead of picking a mood, Claude Haiku turns your words into films: the ones on your watchlists that fit, plus about 30 others, looked up on Letterboxd. If you name a film, its "similar films" join in at a lower weight. Only those are ranked, the same way as above.
 5. **Explain.** Every pick says *why*, in first names: who has it on their watchlist, which loved film it connects to ("From Park Chan-wook, director of Oldboy"), and which theme matches the mood. Weak links (a voice role, a TV episode, two vague shared themes) are left out instead of padded in.
 
 Results come with the trailer, streaming/rent options for your country (via Letterboxd/JustWatch), a per-person match score, an **Adjust the vibe** drawer that re-ranks instantly, and a **Streaming now** filter that hides anything you'd have to rent.
@@ -24,9 +25,10 @@ Results come with the trailer, streaming/rent options for your country (via Lett
 
 ## Settings
 
-Both are optional.
+All are optional.
 
 - **TMDB key:** copy `.env.example` to `.env` and add a free [TMDB](https://www.themoviedb.org/settings/api) key to get more new finds.
+- **Ask Mimir:** add an [Anthropic API key](https://platform.claude.com/keys/api-keys) to `.env` as `ANTHROPIC_API_KEY`, and restart. You can then type a request ("a Christmas movie", "like Train Dreams, but not too sad") instead of picking a mood. Use a key scoped to one workspace, with a low spending limit. Your request and the titles on your watchlists are sent to Anthropic. Usernames are not. Without a key, the box is hidden.
 - **Port:** `PORT=9000 python3 run.py` uses another port than 8000.
 
 ## Docker
@@ -45,6 +47,7 @@ Run `python3 run.py` once first, so everything is installed.
 .venv/bin/python -m uvicorn backend.app:app --reload   # API on :8000
 cd frontend && npm run dev                             # UI on :5173, in a second terminal
 .venv/bin/python -m tests.test_recommend               # tests, from the project folder
+.venv/bin/python -m tests.test_mimir                   # tests for Mimir, no key needed
 node docs/screenshots.mjs http://localhost:8000        # retake the screenshots (needs Playwright and Chrome)
 ```
 
@@ -57,6 +60,7 @@ backend/
   letterboxd.py        reads profiles, ratings and watchlists
   letterboxd_films.py  reads film pages, similar films, charts and where to watch
   tmdb.py              optional extra finds from TMDB
+  mimir.py             optional: turns a typed request into films to rank
   cache.py             small sqlite cache
   pool.py              the films worth considering
   taste.py             what each person likes

@@ -32,7 +32,7 @@ export default function Tune({ open, onClose, answers, onChange }: { open: boole
                         if (s.multi) {
                           const arr = cur as string[]
                           const v = o.v as string
-                          onChange({ ...answers, [s.key]: on ? arr.filter((x) => x !== v) : [...arr, v].slice(-s.multi) })
+                          onChange({ ...answers, ask: '', [s.key]: on ? arr.filter((x) => x !== v) : [...arr, v].slice(-s.multi) })
                         } else onChange({ ...answers, [s.key]: o.v })
                       }}
                     >

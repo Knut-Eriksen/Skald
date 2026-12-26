@@ -46,9 +46,11 @@ export type JobState = {
   progress: number
   error: string | null
   ready: boolean
+  mimir: boolean // the ask box works (the server has a key)
 }
 
 export type Answers = {
+  ask: string // a typed request; takes the place of moods
   moods: string[]
   runtime: number | null
   era: 'any' | 'new' | 'modern' | 'classic'
@@ -68,7 +70,7 @@ async function json<T>(r: Response): Promise<T> {
     } catch {
       /* not json */
     }
-    throw new Error(msg)
+    throw Object.assign(new Error(msg), { status: r.status })
   }
   return r.json()
 }

@@ -8,7 +8,7 @@ import { Avatar, Icon, Logo } from './ui'
 
 type Stage = 'who' | 'quiz' | 'developing' | 'results'
 
-const DEFAULTS: Answers = { moods: [], runtime: null, era: 'any', fame: 'any', source: 'mix', subtitles: true, animation: true }
+const DEFAULTS: Answers = { ask: '', moods: [], runtime: null, era: 'any', fame: 'any', source: 'mix', subtitles: true, animation: true }
 
 const store = {
   get<T>(k: string, fallback: T): T {
@@ -27,22 +27,26 @@ const store = {
   },
 }
 
-function Developing({ job, onRetry }: { job: JobState | null; onRetry: () => void }) {
+function Developing({ job, asking, askError, onRetry, onMoods }: { job: JobState | null; asking: boolean; askError: string | null; onRetry: () => void; onMoods: () => void }) {
   const [n, setN] = useState(3)
   useEffect(() => {
     const t = setInterval(() => setN((x) => (x === 1 ? 3 : x - 1)), 1000)
     return () => clearInterval(t)
   }, [])
-  if (job?.error) {
+  const error = job?.error ?? askError
+  if (error) {
     return (
       <section className="developing">
         <div className="error-box">
           <span className="eyebrow" style={{ color: 'var(--danger)' }}>Projector jammed</span>
           <h2 className="display" style={{ marginTop: 14 }}>That didn’t work.</h2>
-          <p>{job.error}</p>
+          <p>{error}</p>
+          <div style={{ display: 'flex', gap: 10, justifyContent: 'center', alignItems: 'center' }}>
           <button className="btn primary" onClick={onRetry}>
             <Icon name="restart" /> Try again
           </button>
+          {!job?.error && <button className="btn ghost" onClick={onMoods}>Back to moods</button>}
+          </div>
         </div>
       </section>
     )
@@ -75,7 +79,7 @@ function Developing({ job, onRetry }: { job: JobState | null; onRetry: () => voi
         <h2 className="display">Developing your picks</h2>
         <AnimatePresence mode="wait">
           <motion.p key={job?.message} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }}>
-            {job?.ready ? 'Matching everything to the vibe' : job?.message ?? 'Threading the film'}
+            {job?.ready ? (asking ? 'Asking Mimir' : 'Matching everything to the vibe') : job?.message ?? 'Threading the film'}
           </motion.p>
         </AnimatePresence>
         <div className="bar">
@@ -91,17 +95,18 @@ export default function App() {
   // storage keys keep the old 'marquee.' prefix so a renamed app still remembers your group
   const [people, setPeople] = useState<Profile[]>(() => store.get('marquee.people', []))
   // source is pinned to 'mix': the watchlist/new-finds toggle on the results page does the filtering
-  const [answers, setAnswersState] = useState<Answers>(() => ({ ...DEFAULTS, ...store.get('marquee.answers', {}), source: 'mix' }))
+  const [answers, setAnswersState] = useState<Answers>(() => ({ ...DEFAULTS, ...store.get('marquee.answers', {}), source: 'mix', ask: '' }))
   const [job, setJob] = useState<JobState | null>(null)
   const [results, setResults] = useState<R | null>(null)
   const [busy, setBusy] = useState(false)
+  const [askError, setAskError] = useState<string | null>(null)
   const [scrolled, setScrolled] = useState(false)
   const stopWatch = useRef<() => void>(() => {})
   const reqId = useRef(0)
 
   const setAnswers = (a: Answers) => {
     setAnswersState(a)
-    store.set('marquee.answers', a)
+    store.set('marquee.answers', { ...a, ask: '' }) // a request is for tonight only
   }
 
   useEffect(() => {
@@ -126,26 +131,31 @@ export default function App() {
       setJob(j)
       stopWatch.current = api.watch(j.id, setJob)
     } catch (e) {
-      setJob({ id: '', stage: 'error', message: '', progress: 0, error: (e as Error).message, ready: false })
+      setJob({ id: '', stage: 'error', message: '', progress: 0, error: (e as Error).message, ready: false, mimir: false })
     }
   }
 
   const fetchPicks = useCallback(
-    async (a: Answers) => {
-      if (!job?.id) return
+    async (a: Answers): Promise<boolean> => {
+      if (!job?.id) return false
       const id = ++reqId.current
       setBusy(true)
+      setAskError(null)
       try {
         const r = await api.recommend(job.id, a)
         if (id === reqId.current) {
           setResults(r)
           setStage('results')
+          return true
         }
       } catch (e) {
-        if (id === reqId.current) setJob((j) => (j ? { ...j, error: (e as Error).message } : j))
+        if (id !== reqId.current) return false
+        if ((e as { status?: number }).status === 503) setAskError((e as Error).message) // only Mimir is down
+        else setJob((j) => (j ? { ...j, error: (e as Error).message } : j))
       } finally {
         if (id === reqId.current) setBusy(false)
       }
+      return false
     },
     [job?.id],
   )
@@ -162,9 +172,13 @@ export default function App() {
   }, [job?.id, moodKey, answers.era]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // live re-score while tuning
-  const retune = (a: Answers) => {
-    setAnswers(a)
-    fetchPicks(a)
+  const retune = async (a: Answers) => {
+    if (a.ask && a.ask !== answers.ask) {
+      if (await fetchPicks(a)) setAnswers(a) // a request that fails leaves the current picks and answers alone
+    } else {
+      setAnswers(a)
+      fetchPicks(a)
+    }
   }
 
   const reset = () => {
@@ -214,8 +228,19 @@ export default function App() {
               onDone={() => setStage('developing')}
             />
           )}
-          {stage === 'developing' && <Developing job={job} onRetry={() => start(people, 'developing')} />}
-          {stage === 'results' && results && <Results data={results} answers={answers} onAnswers={retune} busy={busy} />}
+          {stage === 'developing' && (
+            <Developing
+              job={job}
+              asking={!!answers.ask.trim()}
+              askError={askError}
+              onRetry={() => (askError ? fetchPicks(answers) : start(people, 'developing'))}
+              onMoods={() => {
+                setAskError(null)
+                setStage('quiz')
+              }}
+            />
+          )}
+          {stage === 'results' && results && <Results data={results} answers={answers} onAnswers={retune} busy={busy} mimir={!!job?.mimir} askError={askError} />}
         </motion.main>
       </AnimatePresence>
     </>
