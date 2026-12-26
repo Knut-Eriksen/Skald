@@ -1,0 +1,32 @@
+/* ---------- responsive ---------- */
+@media (max-width: 1100px) {
+  .options.moods { grid-template-columns: repeat(3, 1fr); }
+}
+@media (max-width: 860px) {
+  .hero-grid { grid-template-columns: minmax(0, 1fr); }  /* plain 1fr can't shrink below its content */
+  .hero-side { flex-direction: row; width: 100%; align-items: flex-start; order: -1; }
+  .hero-side .poster { width: 120px; flex: none; }
+  .hero-side .matchcard { flex: 1; min-width: 0; }
+  .hero { padding-top: 96px; }
+  .how { grid-template-columns: 1fr; gap: 16px; margin-top: 40px; }
+  .now-showing { display: none; }
+}
+@media (max-width: 640px) {
+  .options, .options.moods { grid-template-columns: 1fr 1fr; gap: 10px; }
+  .option { min-height: 112px; padding: 16px; }
+  .option .label { font-size: 22px; }
+  .grid { grid-template-columns: repeat(2, 1fr); gap: 22px 12px; }
+  .topbar .hide-sm { display: none; }
+  .quiz-foot .loading-line .msg { max-width: 40vw; }
+  .hero-actions .btn { --h: 42px; padding: 0 16px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+  .grain { animation: none; }
+}
+
+.fab { position: fixed; right: var(--gutter); bottom: 24px; z-index: 45; background: rgba(18, 16, 14, 0.85); backdrop-filter: blur(12px); }
+@media (max-width: 640px) {
+  .synopsis { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+  .hero-title { font-size: clamp(44px, 13vw, 64px); }
+}

@@ -7,3 +7,5 @@
 frontend/dist
 cache.sqlite3*
 .env
+docs
+tests

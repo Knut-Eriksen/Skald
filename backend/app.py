@@ -9,7 +9,9 @@ from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import engine, letterboxd as lb, recommend as rec
+from . import engine, letterboxd as lb, letterboxd_films as lbf
+from .moods import MOODS
+from .recommend import recommend as pick_films
 
 app = FastAPI(title="Reel")
 DIST = Path(__file__).parent.parent / "frontend" / "dist"
@@ -103,7 +105,7 @@ async def recommend(job_id: str, body: RecommendBody):
     except (lb.Blocked, lb.NotFound):
         pass  # vibe charts are a bonus; recommend from what we have
     pool = j.pool
-    picks = rec.recommend(pool, body.answers, body.limit)
+    picks = pick_films(pool, body.answers, body.limit)
     return {
         "picks": picks,
         "members": [
@@ -119,19 +121,19 @@ async def recommend(job_id: str, body: RecommendBody):
 async def availability(slug: str):
     if not re.match(r"^[a-z0-9-]+$", slug):
         raise HTTPException(400, "bad slug")
-    return await lb.availability(slug)
+    return await lbf.availability(slug)
 
 
 @app.get("/api/backdrops")
 async def backdrops():
-    films = await lb.films(BACKDROPS)
+    films = await lbf.films(BACKDROPS)
     return [{"slug": f.slug, "title": f.title, "year": f.year, "backdrop": f.backdrop}
             for s in BACKDROPS if (f := films.get(s)) and f.backdrop]
 
 
 @app.get("/api/moods")
 def moods():
-    return [{"id": k, "label": v["label"]} for k, v in rec.MOODS.items()]
+    return [{"id": k, "label": v["label"]} for k, v in MOODS.items()]
 
 
 if DIST.exists():

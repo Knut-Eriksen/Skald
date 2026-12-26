@@ -1,6 +1,9 @@
-"""Run: .venv/bin/python -m pytest backend  (or: python -m backend.test_recommend)"""
-from .letterboxd import Film, ListFilm, Profile, UserData
-from .recommend import Pool, mood_score, pick_seeds, recommend, watchlist_candidates
+"""Run: .venv/bin/python -m tests.test_recommend"""
+from backend.letterboxd import ListFilm, Profile, UserData
+from backend.letterboxd_films import Film
+from backend.moods import mood_score
+from backend.pool import Pool, pick_seeds, watchlist_candidates
+from backend.recommend import recommend
 
 
 def film(slug, genres, themes=(), runtime=100, lang="English", director="D", rating=3.8, count=50_000, year=2010):
@@ -97,7 +100,7 @@ def test_mood_traps_from_real_data():
 
 
 def test_new_blockbuster_is_not_a_gem():
-    from .recommend import popularity
+    from backend.recommend import popularity
     new_hit = film("heart-of-the-beast", ["Adventure"], count=246_000, year=2026)
     old_cult = film("cult", ["Adventure"], count=246_000, year=1985)
     assert popularity(new_hit) > 0.9 > popularity(old_cult)
@@ -151,7 +154,7 @@ def test_taste_is_relative_and_groups_are_fair():
 
 
 def test_first_names():
-    from .recommend import _first_names
+    from backend.reasons import _first_names
     us = {"k": UserData(Profile("k", "Knut Flom Eriksen", None, 0), [], [], []),
           "r": UserData(Profile("r", "rspuda", None, 0), [], [], [])}
     assert _first_names(us) == {"k": "Knut", "r": "rspuda"}
