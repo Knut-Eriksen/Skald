@@ -1,5 +1,6 @@
 // Drives the real app and saves README screenshots into docs/screenshots/.
 // Usage: node docs/screenshots.mjs [baseUrl]   (or SKALD_URL=...; default http://localhost:8000)
+// Add more people with SKALD_USERS=name1,name2. Ask them first: their names and ratings end up in the pictures.
 // Saves high-quality JPEGs (2x/3x PNGs are 3-5 MB each).
 // Needs playwright: resolved from local node_modules, else the global @playwright/cli install.
 import { createRequire } from 'node:module'
@@ -18,7 +19,7 @@ try {
 }
 
 const BASE = process.argv[2] || process.env.SKALD_URL || 'http://localhost:8000'
-const USERS = ['knuteriksen', 'kolbuand', 'rspuda']
+const USERS = (process.env.SKALD_USERS || 'knuteriksen').split(',')
 const OUT = join(dirname(fileURLToPath(import.meta.url)), 'screenshots')
 mkdirSync(OUT, { recursive: true })
 

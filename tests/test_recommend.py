@@ -156,8 +156,8 @@ def test_taste_is_relative_and_groups_are_fair():
 def test_first_names():
     from backend.reasons import _first_names
     us = {"k": UserData(Profile("k", "Knut Flom Eriksen", None, 0), [], [], []),
-          "r": UserData(Profile("r", "rspuda", None, 0), [], [], [])}
-    assert _first_names(us) == {"k": "Knut", "r": "rspuda"}
+          "r": UserData(Profile("r", "robin", None, 0), [], [], [])}
+    assert _first_names(us) == {"k": "Knut", "r": "robin"}
 
 
 if __name__ == "__main__":

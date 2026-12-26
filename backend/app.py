@@ -13,7 +13,7 @@ from . import engine, letterboxd as lb, letterboxd_films as lbf
 from .moods import MOODS
 from .recommend import recommend as pick_films
 
-app = FastAPI(title="Reel")
+app = FastAPI(title="Skald")
 DIST = Path(__file__).parent.parent / "frontend" / "dist"
 USERNAME = re.compile(r"^[A-Za-z0-9_]{2,40}$")
 
