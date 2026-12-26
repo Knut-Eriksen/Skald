@@ -73,7 +73,7 @@ def parse(message: dict) -> dict:
 
 async def _call(text: str, watchlist: list[Film]) -> dict:
     try:
-        async with AsyncSession(timeout=20) as s:
+        async with AsyncSession(timeout=45) as s:  # 10-18 s is normal; no thinking takes 5 but picks badly
             r = await s.post("https://api.anthropic.com/v1/messages", json=request(text, watchlist),
                              headers={"x-api-key": KEY, "anthropic-version": "2026-10-21"})
         if r.status_code != 200:
@@ -129,7 +129,7 @@ async def resolve(text: str, pool: Pool) -> Ask:
     near = await asyncio.gather(*(lbf.similar(s, 20) for s in named), return_exceptions=True)
     similar = {s for row in near if not isinstance(row, Exception) for s in row}
     chosen -= named
-    similar -= named | chosen
+    similar -= named | chosen | set(listed)  # it saw the watchlists: what it left out there doesn't fit
 
     if failed:
         log.warning("Mimir: %d of %d title lookups failed: %r", len(failed), len(wanted), failed[0])

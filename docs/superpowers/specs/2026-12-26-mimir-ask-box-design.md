@@ -27,7 +27,7 @@ Mimir turns the request into candidate films. Skald's recommender still does the
 ## Ranking
 
 - Only films from the request are candidates.
-- The request's fit takes the place of the mood fit: 1.0 for films the AI chose, 0.7 for films that only came from `similar()`. The similar films haven't been checked against the rest of the request.
+- The request's fit takes the place of the mood fit: 1.0 for films the AI chose, 0.25 for films that only came from `similar()`. The similar films haven't been checked against the rest of the request. Similar films on a watchlist that the AI left out are dropped, since it already judged them. (At 0.7 and 0.5, *Manchester by the Sea* could reach the top 10 for "not too sad".)
 - `max_runtime`, `year_from` and `year_to` are hard limits. The user's own time answer also applies, so the stricter one wins.
 - Everything else is unchanged: seen films, series, quality, group taste, reasons and streaming.
 
@@ -35,7 +35,7 @@ Mimir turns the request into candidate films. Skald's recommender still does the
 
 - The result is kept on the job by request text (trimmed, lowercase), so re-ranking and repeats don't call the AI again. Failures are not kept.
 - Requests are limited to 300 characters, enforced by the backend.
-- The AI call times out after 20 seconds.
+- The AI call times out after 45 seconds. Real calls take 10 to 18.
 
 ## Errors
 

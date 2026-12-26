@@ -136,7 +136,7 @@ def recommend(pool: Pool, answers: dict | None = None, limit: int = 30, ask: Ask
             vibe = math.prod(fits) ** (1 / len(fits))
             score *= 0.05 + 0.95 * vibe ** 2  # steep: a 0.2 fit is ~10x behind a 0.7 fit, whatever your taste
         if ask and s not in ask.chosen:
-            score *= 0.7
+            score *= 0.25  # backup only: nobody checked it against "but not too sad"
         if a["fame"] != "any":
             score *= 0.3 + 0.7 * fame_fit(fame[s], a["fame"])
         if a["era"] in ERAS and f.year:

@@ -29,7 +29,7 @@ async def fake_films(slugs, on_done=None):
 
 
 async def fake_similar(slug, limit=24):
-    return ["like-heat", "klaus"]
+    return ["like-heat", "klaus", "thief"]
 
 
 @contextmanager
@@ -76,7 +76,7 @@ def test_resolve():
                                 named=[{"title": "Heat", "year": 1995}], max_runtime=120)):
         ask = asyncio.run(mimir.resolve("like Heat", pool))
     assert ask.chosen == {wl[0], "klaus"}  # numbers that aren't on the list are ignored
-    assert ask.similar == {"like-heat"}  # klaus was chosen outright; heat itself isn't a candidate
+    assert ask.similar == {"like-heat"}  # klaus was chosen, the AI passed over thief, and heat is what they named
     assert ask.max_runtime == 120
     assert "klaus" in pool.films and "like-heat" in pool.films
 

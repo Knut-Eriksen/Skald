@@ -11,8 +11,8 @@ Each backend task starts with a failing test in `tests/test_mimir.py` (`.venv/bi
   - `find(title, year) -> slug | None`: same title ignoring case and punctuation, year within 1
   - `resolve(text, pool) -> Ask`: raises `Unavailable` on AI errors, timeouts and unusable replies
   - Title lookup uses `/s/autocompletefilm`. It sometimes returns 403, so retry briefly, and raise `Unavailable` if nothing could be looked up and nothing on the watchlists fits.
-- [x] **2. Ranking** (`backend/recommend.py`): `recommend(pool, answers, limit, ask=None)`. Only `ask` films are candidates, limits are hard, fit is 1.0 or 0.7, moods are ignored.
+- [x] **2. Ranking** (`backend/recommend.py`): `recommend(pool, answers, limit, ask=None)`. Only `ask` films are candidates, limits are hard, fit is 1.0 or 0.25, moods are ignored.
 - [x] **3. API** (`backend/engine.py`, `backend/app.py`): `engine.apply_ask(job, text) -> Ask` keeps results per request and forgets failures. `answers.ask` over 300 characters gives 400, `Unavailable` gives 503. The job snapshot gets `mimir: bool`.
 - [x] **4. UI** (`Ask.tsx`, `Quiz.tsx`, `Results.tsx`, `Tune.tsx`, `App.tsx`, `api.ts`): shared box, moods and ask clear each other, errors keep the current picks, shortcuts ignore typing.
 - [x] **5. Docs** (`docs/GUIDE.md`, `.env.example`).
-- [ ] **6. Check:** all tests, lint, build, browser on desktop and phone with a stand-in AI, then real requests on the three real accounts once a key is set.
+- [x] **6. Check:** all tests, lint, build, browser on desktop and phone with a stand-in AI, then real requests on the three real accounts once a key is set.
