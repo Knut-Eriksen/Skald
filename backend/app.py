@@ -1,5 +1,6 @@
 import asyncio
 import json
+import logging
 import re
 from dataclasses import asdict
 from pathlib import Path
@@ -9,11 +10,12 @@ from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import engine, letterboxd as lb, letterboxd_films as lbf
+from . import engine, letterboxd as lb, letterboxd_films as lbf, mimir
 from .moods import MOODS
 from .recommend import recommend as pick_films
 
 app = FastAPI(title="Skald")
+log = logging.getLogger("skald")
 DIST = Path(__file__).parent.parent / "frontend" / "dist"
 USERNAME = re.compile(r"^[A-Za-z0-9_]{2,40}$")
 
@@ -93,6 +95,10 @@ class RecommendBody(BaseModel):
 @app.post("/api/jobs/{job_id}/recommend")
 async def recommend(job_id: str, body: RecommendBody):
     j = _job(job_id)
+    text = body.answers.get("ask") or ""
+    if not isinstance(text, str) or len(text) > mimir.MAX_CHARS:
+        raise HTTPException(400, f"Keep it under {mimir.MAX_CHARS} characters")
+    text = text.strip()
     if j.task and not j.pool and not j.error:
         try:
             await asyncio.shield(j.task)
@@ -100,12 +106,22 @@ async def recommend(job_id: str, body: RecommendBody):
             pass  # _run already recorded j.error
     if j.error:
         raise HTTPException(502, j.error)
-    try:
-        await engine.apply_vibe(j, body.answers)
-    except (lb.Blocked, lb.NotFound):
-        pass  # vibe charts are a bonus; recommend from what we have
+    ask = None
+    if text:
+        try:
+            if not mimir.KEY:
+                raise mimir.Unavailable("no API key")
+            ask = await engine.apply_ask(j, text)
+        except Exception as e:
+            log.warning("Mimir failed: %s", e)
+            raise HTTPException(503, "Mimir isn’t answering. Try again, or pick a mood.")
+    else:
+        try:
+            await engine.apply_vibe(j, body.answers)
+        except (lb.Blocked, lb.NotFound):
+            pass  # vibe charts are a bonus; recommend from what we have
     pool = j.pool
-    picks = pick_films(pool, body.answers, body.limit)
+    picks = pick_films(pool, body.answers, body.limit, ask)
     return {
         "picks": picks,
         "members": [

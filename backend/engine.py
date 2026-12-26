@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 VIBE_POOL = 300  # films per (mood, era) pulled from Letterboxd's genre charts
 CHART_PAGES = 4  # 72 films a page; ponytail: first run of a mood takes ~30s more, cached for 30 days after
 
-from . import letterboxd as lb, letterboxd_films as lbf, moods as md, pool as pl, tmdb
+from . import letterboxd as lb, letterboxd_films as lbf, mimir, moods as md, pool as pl, tmdb
 
 SEEDS_FOR_SIMILAR = 16  # per user
 
@@ -25,6 +25,7 @@ class Job:
     changed: asyncio.Event = field(default_factory=asyncio.Event)
     task: asyncio.Task | None = None
     vibe_tasks: dict[tuple[str, str], asyncio.Task] = field(default_factory=dict)
+    asks: dict[str, asyncio.Task] = field(default_factory=dict)  # request -> what Mimir made of it
 
     def update(self, **kw):
         for k, v in kw.items():
@@ -33,7 +34,8 @@ class Job:
 
     def snapshot(self):
         return {"id": self.id, "stage": self.stage, "message": self.message,
-                "progress": round(self.progress, 3), "error": self.error, "ready": self.pool is not None}
+                "progress": round(self.progress, 3), "error": self.error, "ready": self.pool is not None,
+                "mimir": bool(mimir.KEY)}
 
 
 jobs: dict[str, Job] = {}
@@ -172,3 +174,17 @@ async def apply_vibe(j: Job, answers: dict) -> None:
         missing = [s for s in slugs if s not in j.pool.films]
         j.pool.films.update(await lbf.films(missing))
         j.pool.vibe_found.setdefault(mood, set()).update(s for s in slugs if s in j.pool.films)
+
+
+async def apply_ask(j: Job, text: str) -> pl.Ask:
+    """What Mimir makes of a request. Remembered, so re-ranking doesn't ask again; failures are forgotten."""
+    key = " ".join(text.lower().split())
+    if key not in j.asks:
+        j.asks[key] = asyncio.create_task(mimir.resolve(text, j.pool))
+    task = j.asks[key]
+    try:
+        return await task
+    except Exception:
+        if j.asks.get(key) is task:
+            j.asks.pop(key)
+        raise

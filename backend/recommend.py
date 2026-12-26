@@ -10,7 +10,7 @@ from datetime import date
 
 from .letterboxd_films import Film
 from .moods import ERAS, MOODS, _clamp, mood_score
-from .pool import Pool, is_series
+from .pool import Ask, Pool, is_series
 from .reasons import _because, _first_names, _names
 from .taste import _closeness, build_profiles, features, taste
 
@@ -57,14 +57,18 @@ def _seen_version(title: str, seen: set[str]) -> bool:
     return title in seen or any(title.startswith(t + " and ") for t in seen if len(t) > 8)
 
 
-def recommend(pool: Pool, answers: dict | None = None, limit: int = 30) -> list[dict]:
+def recommend(pool: Pool, answers: dict | None = None, limit: int = 30, ask: Ask | None = None) -> list[dict]:
     a = {**DEFAULT_ANSWERS, **(answers or {})}
+    if ask:  # the request replaces the mood
+        a["moods"] = []
     users = {u.profile.username: u for u in pool.users}
     display = _first_names(users)
     n_users = len(users)
     solo = n_users == 1
 
-    if a["source"] == "watchlist":
+    if ask:
+        cand = ask.chosen | ask.similar
+    elif a["source"] == "watchlist":
         cand = set(pool.watchlisted)
     elif a["source"] == "discover":
         cand = set(pool.discovered) - set(pool.watchlisted)
@@ -86,6 +90,10 @@ def recommend(pool: Pool, answers: dict | None = None, limit: int = 30) -> list[
         if not a["animation"] and "Animation" in f.genres:
             return False
         if a["runtime"] and f.runtime and f.runtime > a["runtime"] + 8:
+            return False
+        if ask and ((ask.max_runtime and f.runtime and f.runtime > ask.max_runtime)
+                    or (ask.year_from and f.year and f.year < ask.year_from)
+                    or (ask.year_to and f.year and f.year > ask.year_to)):
             return False
         return True
 
@@ -127,6 +135,8 @@ def recommend(pool: Pool, answers: dict | None = None, limit: int = 30) -> list[
         if fits:  # a mood is a request, not a nudge: the film has to *be* it. Two moods = a blend of both.
             vibe = math.prod(fits) ** (1 / len(fits))
             score *= 0.05 + 0.95 * vibe ** 2  # steep: a 0.2 fit is ~10x behind a 0.7 fit, whatever your taste
+        if ask and s not in ask.chosen:
+            score *= 0.7
         if a["fame"] != "any":
             score *= 0.3 + 0.7 * fame_fit(fame[s], a["fame"])
         if a["era"] in ERAS and f.year:

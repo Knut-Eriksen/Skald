@@ -81,6 +81,16 @@ class Pool:
     vibe_found: dict[str, set[str]] = field(default_factory=dict)  # mood -> slugs from genre browsing
 
 
+@dataclass
+class Ask:
+    """What a typed request came down to: the only films to consider, and its hard limits."""
+    chosen: set[str] = field(default_factory=set)   # slugs the AI picked for the request
+    similar: set[str] = field(default_factory=set)  # slugs close to a film it names, unchecked against the rest of it
+    max_runtime: int | None = None
+    year_from: int | None = None
+    year_to: int | None = None
+
+
 def watchlist_candidates(users: list[UserData], cap: int = 400) -> tuple[dict[str, set[str]], list[str]]:
     """slug -> who watchlisted it, plus a capped fetch order (shared first, then round-robin)."""
     watched = {f.slug for u in users for f in u.watched}
