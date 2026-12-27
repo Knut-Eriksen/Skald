@@ -143,9 +143,15 @@ export default function Landing({ initial, onStart }: { initial: Profile[]; onSt
               <input
                 ref={input}
                 className="who-input"
+                // Safari offers saved passwords on any text field that says "username", whatever autoComplete says
+                type="search"
+                name="letterboxd-search"
+                data-1p-ignore
+                data-lpignore="true"
+                enterKeyHint="done"
                 value={text}
-                placeholder={entries.length ? 'Add someone else…' : 'Letterboxd username'}
-                aria-label="Letterboxd username"
+                placeholder={entries.length ? 'Add someone else…' : 'Letterboxd name'}
+                aria-label="Letterboxd name"
                 autoComplete="off"
                 autoCapitalize="off"
                 spellCheck={false}

@@ -58,6 +58,8 @@
   font: inherit;
   font-size: 17px;
 }
+.who-input { appearance: none; }
+.who-input::-webkit-search-cancel-button, .who-input::-webkit-search-decoration { display: none; }
 .who-input::placeholder { color: var(--faint); }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; padding: 6px 6px 2px; }
 .chips:empty { display: none; }

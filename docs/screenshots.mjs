@@ -38,7 +38,7 @@ async function flow(viewport, scale, shots) {
   await page.goto(BASE)
 
   // landing: add the group
-  const input = page.getByLabel('Letterboxd username')
+  const input = page.getByLabel('Letterboxd name')
   for (const u of USERS) {
     await input.fill(u)
     await input.press('Enter')
