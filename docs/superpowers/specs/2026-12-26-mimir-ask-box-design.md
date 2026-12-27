@@ -14,10 +14,10 @@ Mimir turns the request into candidate films. Skald's recommender still does the
 ## Flow
 
 1. The UI sends the request as `answers.ask` to the existing recommend endpoint.
-2. Once the group's pool is ready, `backend/mimir.py` makes one call to `claude-haiku-5-5` with structured JSON output. It sends the request text and a numbered list of the pool's watchlist films (title and year). It never sends usernames.
+2. Once the group's pool is ready, `backend/mimir.py` makes three calls side by side to `claude-haiku-5-5` with structured JSON output: best-known films, lesser-known ones, and pre-1980 or non-English ones. (One call for 30 films left too few once seen films were removed.) If one or two fail, the rest are used. Each call sends the request text and a numbered list of the pool's watchlist films (title and year). It never sends usernames.
 3. The reply contains:
    - `watchlist`: numbers of the watchlist films that fit
-   - `suggestions`: about 30 other films (title, year)
+   - `suggestions`: up to 40 other films per call (title, year), fewer for narrow requests
    - `named`: films mentioned in the request (title, year)
    - `max_runtime`, `year_from`, `year_to`: each a number or null
 4. Suggestions and named films are looked up with Letterboxd's title autocomplete. A match needs the same title, ignoring case and punctuation, and a year within 1. Anything else is dropped. Numbers outside the watchlist are ignored.
@@ -62,7 +62,7 @@ Automated, with a fake AI reply and fake lookups:
 - only requested films are ranked, and seen films stay out
 - runtime and year limits
 - AI-chosen films beat similar-only films when all else is equal
-- a repeated request makes one AI call, and a failure can be retried
+- a repeated request makes no new AI calls, and a failure can be retried
 - no usernames in the AI request
 
 By hand, with a real key: "Christmas movie" and "like Train Dreams, but not too sad" on the three real accounts, alone and as a group, plus the UI on desktop and phone.

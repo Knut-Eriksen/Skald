@@ -20,13 +20,22 @@ SYSTEM = """You help a group of friends find a film. You get their request and a
 watchlists. Another program ranks what you return by their taste, so your job is only to find films that truly fit.
 
 - watchlist: the numbers of the listed films that fit the request. Leave out weak fits. It can be empty.
-- suggestions: about 30 feature films that are not on the list and fit the request, best fits first. Mix well-known \
-films with less obvious ones. Only films you are sure exist. No TV series.
+- suggestions: feature films that are not on the list and fit the request, best fits first. Stay within the part you \
+are asked to cover. Every film must meet every part of the request: country, genre, period, tone, all of it. They want a \
+long list, so for a broad request ("a Christmas movie", "something funny", "like" a film they name) give 40. For a specific one \
+("Korean revenge thriller") give every real match you know, even if that is only a few, and never fill up with near misses. Only films you \
+are sure exist. No TV series.
 - named: films the request mentions by name, for example the X in "something like X". Never suggest these.
 - max_runtime (minutes), year_from, year_to: only if the request sets such a limit, otherwise null.
 
 Give each film's original release year, and its title as Letterboxd writes it in English. Respect every part of the \
 request: "like X but not too sad" rules out sad films. If the request isn't about finding a film, return empty lists."""
+
+
+# Asked side by side: three lists take no longer than one, and together they make a long one
+ANGLES = ["the best-known films that fit",
+          "lesser-known films that fit: cult favourites, indies and hidden gems, not the obvious ones",
+          "films that fit and are either from before 1980 or not in English"]
 
 
 def _obj(**props) -> dict:
@@ -43,13 +52,14 @@ class Unavailable(Exception):
     pass
 
 
-def request(text: str, watchlist: list[Film]) -> dict:
+def request(text: str, watchlist: list[Film], angle: str) -> dict:
     films = "\n".join(f"{i}. {f.title} ({f.year or 'year unknown'})" for i, f in enumerate(watchlist, 1))
     return {
         "model": MODEL,
         "max_tokens": 8000,
         "system": SYSTEM,
-        "messages": [{"role": "user", "content": f"<watchlist>\n{films}\n</watchlist>\n\n<request>\n{text}\n</request>"}],
+        "messages": [{"role": "user", "content": f"<watchlist>\n{films}\n</watchlist>\n\n"
+                      f"<request>\n{text}\n</request>\n\nFor suggestions, cover only this part: {angle}."}],
         "output_config": {"effort": "low", "format": {"type": "json_schema", "schema": SCHEMA}},
     }
 
@@ -71,10 +81,10 @@ def parse(message: dict) -> dict:
         raise Unavailable(f"unusable reply: {e!r}") from e
 
 
-async def _call(text: str, watchlist: list[Film]) -> dict:
+async def _call(text: str, watchlist: list[Film], angle: str) -> dict:
     try:
         async with AsyncSession(timeout=45) as s:  # 10-18 s is normal; no thinking takes 5 but picks badly
-            r = await s.post("https://api.anthropic.com/v1/messages", json=request(text, watchlist),
+            r = await s.post("https://api.anthropic.com/v1/messages", json=request(text, watchlist, angle),
                              headers={"x-api-key": KEY, "anthropic-version": "2026-10-21"})
         if r.status_code != 200:
             raise Unavailable(f"HTTP {r.status_code}: {r.text[:300]}")
@@ -111,29 +121,45 @@ async def find(title: str, year: int | None) -> str | None:
     return min(hits, key=lambda f: abs(f["releaseYear"] - year))["slug"] if hits else None
 
 
+async def _answer(text: str, angle: str, listed: list[str], pool: Pool) -> tuple[dict, list]:
+    """One AI list, with its films already looked up and in the pool: (reply, slug / None / error per film)."""
+    r = await _call(text, [pool.films[s] for s in listed], angle)
+
+    async def add(f: dict) -> str | None:
+        slug = await find(f["title"], f["year"])
+        if slug and slug not in pool.films:
+            pool.films.update(await lbf.films([slug]))
+        return slug
+
+    return r, await asyncio.gather(*(add(f) for f in r["suggestions"][:50]), return_exceptions=True)
+
+
 async def resolve(text: str, pool: Pool) -> Ask:
     """Ask the AI, look its films up on Letterboxd and add them to the pool."""
     listed = [s for s in pool.watchlisted if s in pool.films]
-    r = await _call(text, [pool.films[s] for s in listed])
-    chosen = {listed[i - 1] for i in r["watchlist"] if 1 <= i <= len(listed)}
-
-    wanted = r["suggestions"][:40] + r["named"][:3]
-    found = await asyncio.gather(*(find(f["title"], f["year"]) for f in wanted), return_exceptions=True)
-    failed = [x for x in found if isinstance(x, Exception)]
-    slugs = [None if isinstance(x, Exception) else x for x in found]
-    split = len(wanted) - len(r["named"][:3])
-    named = {s for s in slugs[split:] if s}
-    chosen |= {s for s in slugs[:split] if s}
+    answers = await asyncio.gather(*(_answer(text, a, listed, pool) for a in ANGLES), return_exceptions=True)
+    good = [x for x in answers if not isinstance(x, BaseException)]
+    if len(good) < len(answers):
+        why = next(x for x in answers if isinstance(x, BaseException))
+        if not good:
+            raise why
+        log.warning("Mimir: %d of %d answers failed: %s", len(answers) - len(good), len(answers), why)
+    r = good[0][0]  # they all read the same request, so one reply settles the watchlist, limits and named films
+    named = await asyncio.gather(*(find(f["title"], f["year"]) for f in r["named"][:3]), return_exceptions=True)
+    found = [x for _, slugs in good for x in slugs]
+    failed = [x for x in [*found, *named] if isinstance(x, BaseException)]
+    named = {s for s in named if isinstance(s, str)}
+    chosen = {listed[i - 1] for i in r["watchlist"] if 1 <= i <= len(listed)} | {s for s in found if isinstance(s, str)}
 
     # the AI may not know what's like a recent film; Letterboxd does
     near = await asyncio.gather(*(lbf.similar(s, 20) for s in named), return_exceptions=True)
-    similar = {s for row in near if not isinstance(row, Exception) for s in row}
+    similar = {s for row in near if not isinstance(row, BaseException) for s in row}
     chosen -= named
     similar -= named | chosen | set(listed)  # it saw the watchlists: what it left out there doesn't fit
 
     if failed:
-        log.warning("Mimir: %d of %d title lookups failed: %r", len(failed), len(wanted), failed[0])
+        log.warning("Mimir: %d title lookups failed: %r", len(failed), failed[0])
         if not chosen and not similar:
             raise Unavailable("Letterboxd search failed")
-    pool.films.update(await lbf.films([s for s in chosen | similar if s not in pool.films]))
+    pool.films.update(await lbf.films([s for s in similar if s not in pool.films]))
     return Ask(chosen, similar, r["max_runtime"], r["year_from"], r["year_to"])

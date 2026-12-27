@@ -49,7 +49,7 @@ def patched(**kw):
 
 
 def replying(**kw):
-    async def call(text, watchlist):
+    async def call(text, watchlist, angle):
         return {**REPLY, **kw}
     return call
 
@@ -81,6 +81,17 @@ def test_resolve():
     assert "klaus" in pool.films and "like-heat" in pool.films
 
 
+def test_long_list_from_several_answers():
+    async def call(text, watchlist, angle):
+        if angle == mimir.ANGLES[0]:
+            raise mimir.Unavailable("one of them is down")
+        film = ("Klaus", 2019) if angle == mimir.ANGLES[1] else ("Its a Wonderful Life", 1946)
+        return {**REPLY, "suggestions": [{"title": film[0], "year": film[1]}]}
+    with patched(_call=call):
+        ask = asyncio.run(mimir.resolve("Christmas movie", make_pool()))
+    assert ask.chosen == {"klaus", "its-a-wonderful-life"}  # merged, and one failure doesn't sink the rest
+
+
 def test_bad_replies():
     good = json.dumps(REPLY)
     msg = lambda text, stop="end_turn": {"stop_reason": stop, "content": [{"type": "thinking", "thinking": ""},
@@ -98,7 +109,7 @@ def test_bad_replies():
 
 def test_request_has_no_usernames():
     pool = make_pool()
-    body = json.dumps(mimir.request("a heist film", [pool.films[s] for s in pool.watchlisted])).lower()
+    body = json.dumps(mimir.request("a heist film", [pool.films[s] for s in pool.watchlisted], mimir.ANGLES[0])).lower()
     assert "a heist film" in body and "thief" in body
     assert '"ana' not in body and "bo's" not in body and "username" not in body
 
@@ -140,9 +151,11 @@ def test_ranking():
 def test_api():
     calls = []
 
-    async def flaky(text, watchlist):
+    n = len(mimir.ANGLES)
+
+    async def flaky(text, watchlist, angle):
         calls.append(text)
-        if len(calls) == 1:
+        if len(calls) <= n:
             raise mimir.Unavailable("down")
         return {**REPLY, "suggestions": [{"title": "Klaus", "year": 2019}]}
 
@@ -158,12 +171,12 @@ def test_api():
         assert status == 503 and "Mimir" in detail
         assert await post("Christmas movie") == (200, ["klaus"])  # a failure isn't remembered
         assert (await post(" christmas  MOVIE ", fame="gem"))[0] == 200
-        assert len(calls) == 2  # re-ranking the same request is free
+        assert len(calls) == 2 * n  # re-ranking the same request is free
         assert (await post("x" * 301))[0] == 400
         assert (await post(["not text"]))[0] == 400
         status, picks = await post("   ")  # blank = no request
         assert status == 200 and "thief" in picks
-        assert len(calls) == 2
+        assert len(calls) == 2 * n
         mimir.KEY = ""
         assert (await post("something"))[0] == 503
         assert engine.jobs["t"].snapshot()["mimir"] is False
